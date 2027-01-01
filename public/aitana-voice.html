@@ -86,6 +86,7 @@
 <script type="module">
   const $ = id => document.getElementById(id);
   let pc = null, stream = null, channel = null, speakingTimer = null, blinkTimer = null;
+  let remoteAudio = null, assistantDraft = "";
 
   function status(text){$("status").textContent=text;}
   function setSpeaking(active){
@@ -122,6 +123,9 @@
     if(channel) channel.close();
     if(pc) pc.close();
     if(stream) stream.getTracks().forEach(track=>track.stop());
+    if(remoteAudio){remoteAudio.pause();remoteAudio.srcObject=null;remoteAudio=null;}
+    clearTimeout(speakingTimer);
+    assistantDraft="";
     channel=null;pc=null;stream=null;
     $("avatar").classList.remove("speaking");
     $("connect").disabled=false;$("disconnect").disabled=true;
@@ -142,11 +146,19 @@
 
       stream=await navigator.mediaDevices.getUserMedia({audio:true});
       pc=new RTCPeerConnection();
+      remoteAudio=new Audio();
+      remoteAudio.autoplay=true;
+      remoteAudio.playsInline=true;
       pc.ontrack=event=>{
-        const audio=new Audio();audio.autoplay=true;audio.srcObject=event.streams[0];
+        remoteAudio.srcObject=event.streams[0];
+        remoteAudio.play().catch(()=>{
+          status("La sesión está conectada. Si no escuchas a AITANA, toca la pantalla y vuelve a reproducir el audio.");
+        });
       };
       pc.onconnectionstatechange=()=>{
-        if(pc && ["failed","disconnected"].includes(pc.connectionState)) status("La conexión se interrumpió. Intenta conectar de nuevo.");
+        if(!pc) return;
+        if(pc.connectionState==="connected") status("Conexión establecida. AITANA está escuchando.");
+        if(["failed","disconnected"].includes(pc.connectionState)) status("La conexión se interrumpió. Intenta conectar de nuevo.");
       };
       stream.getTracks().forEach(track=>pc.addTrack(track,stream));
       channel=pc.createDataChannel("oai-events");
@@ -159,10 +171,19 @@
         try{
           const data=JSON.parse(event.data);
           if(data.type==="response.output_audio_transcript.delta"||data.type==="response.output_text.delta"){
-            append(data.delta||"");setSpeaking(true);
+            assistantDraft+=(data.delta||"");
           }else if(data.type==="response.output_audio_transcript.done"){
-            setSpeaking(false);append("");
-          }else if(data.type==="input_audio_transcription.completed"){
+            if(assistantDraft.trim()) append("AITANA: "+assistantDraft.trim());
+            assistantDraft="";
+          }else if(data.type==="response.output_audio.delta"){
+            setSpeaking(true);
+          }else if(data.type==="response.output_audio.done"||data.type==="response.done"){
+            setSpeaking(false);
+            if(assistantDraft.trim()){
+              append("AITANA: "+assistantDraft.trim());
+              assistantDraft="";
+            }
+          }else if(data.type==="conversation.item.input_audio_transcription.completed"){
             append("Tú: "+(data.transcript||""));
           }else if(data.type==="error"){
             setSpeaking(false);status(data.error?.message||"Se produjo un error en la conversación.");
