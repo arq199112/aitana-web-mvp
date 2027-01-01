@@ -102,6 +102,13 @@ app.post("/api/realtime/client-secret", sessionLimiter, requirePrivateAccess, as
   }
 
   try {
+    const savedMemories = db
+      ? db.prepare("SELECT ciphertext, iv, auth_tag FROM memories ORDER BY updated_at DESC LIMIT 100").all().map(decryptMemory)
+      : [];
+    const memoryContext = savedMemories.length
+      ? "Recuerdos persistentes confirmados por el usuario. Úsalos solo cuando sean pertinentes; si hay contradicciones, pregunta antes de asumir. No inventes recuerdos: " + savedMemories.join(" | ").slice(0, 12000)
+      : "No hay recuerdos persistentes guardados todavía.";
+
     const upstream = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
       method: "POST",
       headers: {
@@ -117,8 +124,9 @@ app.post("/api/realtime/client-secret", sessionLimiter, requirePrivateAccess, as
             "Eres una asistente personal cercana, clara, respetuosa y resolutiva.",
             "Habla siempre en español, salvo que la persona pida otro idioma.",
             "Tu voz debe sonar cálida y natural.",
-            "No afirmes que recuerdas datos entre sesiones si no se te han proporcionado.",
-            "No afirmes haber ejecutado acciones externas si no tienes una herramienta conectada que lo confirme."
+            "Puedes usar los recuerdos persistentes proporcionados abajo. Distingue los recuerdos guardados de lo que se acaba de decir en esta conversación.",
+            "No afirmes haber ejecutado acciones externas si no tienes una herramienta conectada que lo confirme.",
+            "Memoria del usuario: " + memoryContext
           ].join(" "),
           audio: {
             input: {
