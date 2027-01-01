@@ -1,6 +1,8 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import Database from "better-sqlite3";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,6 +13,44 @@ const PORT = Number(process.env.PORT || 3000);
 const APP_ORIGIN = process.env.APP_ORIGIN;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const AITANA_ACCESS_TOKEN = process.env.AITANA_ACCESS_TOKEN;
+const AITANA_MEMORY_KEY = process.env.AITANA_MEMORY_KEY;
+const DATA_DIR = path.resolve(process.env.AITANA_DATA_DIR || path.join(__dirname, "data"));
+const DB_PATH = path.join(DATA_DIR, "aitana-memory.sqlite");
+
+let db = null;
+if (AITANA_MEMORY_KEY) {
+  if (!/^[a-f0-9]{64}$/i.test(AITANA_MEMORY_KEY)) {
+    throw new Error("AITANA_MEMORY_KEY debe contener exactamente 64 caracteres hexadecimales.");
+  }
+  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  db = new Database(DB_PATH);
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS memories (
+      id TEXT PRIMARY KEY,
+      ciphertext TEXT NOT NULL,
+      iv TEXT NOT NULL,
+      auth_tag TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS memories_updated_at_idx ON memories(updated_at DESC);
+  `);
+}
+
+function encryptMemory(value) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", Buffer.from(AITANA_MEMORY_KEY, "hex"), iv);
+  const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return { ciphertext: ciphertext.toString("base64"), iv: iv.toString("base64"), auth_tag: cipher.getAuthTag().toString("base64") };
+}
+
+function decryptMemory(row) {
+  const decipher = crypto.createDecipheriv("aes-256-gcm", Buffer.from(AITANA_MEMORY_KEY, "hex"), Buffer.from(row.iv, "base64"));
+  decipher.setAuthTag(Buffer.from(row.auth_tag, "base64"));
+  return Buffer.concat([decipher.update(Buffer.from(row.ciphertext, "base64")), decipher.final()]).toString("utf8");
+}
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "10kb" }));
@@ -22,6 +62,22 @@ const sessionLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Demasiadas solicitudes. Intenta de nuevo más tarde." }
 });
+
+function requirePrivateAccess(req, res, next) {
+  res.set("Cache-Control", "no-store");
+  if (!AITANA_ACCESS_TOKEN || !APP_ORIGIN) {
+    return res.status(503).json({ error: "El servidor aún no está configurado." });
+  }
+  if (req.get("origin") !== APP_ORIGIN) {
+    return res.status(403).json({ error: "Origen no autorizado." });
+  }
+  const authorization = req.get("authorization") || "";
+  const providedToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!safeTokenMatch(providedToken, AITANA_ACCESS_TOKEN)) {
+    return res.status(401).json({ error: "Código de acceso incorrecto." });
+  }
+  next();
+}
 
 function safeTokenMatch(provided, expected) {
   if (typeof provided !== "string" || typeof expected !== "string") return false;
@@ -39,26 +95,10 @@ app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "aitana-ai-realtime" });
 });
 
-app.post("/api/realtime/client-secret", sessionLimiter, async (req, res) => {
+app.post("/api/realtime/client-secret", sessionLimiter, requirePrivateAccess, async (req, res) => {
   res.set("Cache-Control", "no-store");
-
-  if (!OPENAI_API_KEY || !AITANA_ACCESS_TOKEN || !APP_ORIGIN) {
-    return res.status(503).json({
-      error: "El servidor aún no está configurado. Revisa las variables de entorno."
-    });
-  }
-
-  if (req.get("origin") !== APP_ORIGIN) {
-    return res.status(403).json({ error: "Origen no autorizado." });
-  }
-
-  const authorization = req.get("authorization") || "";
-  const providedToken = authorization.startsWith("Bearer ")
-    ? authorization.slice(7)
-    : "";
-
-  if (!safeTokenMatch(providedToken, AITANA_ACCESS_TOKEN)) {
-    return res.status(401).json({ error: "Código de acceso incorrecto." });
+  if (!OPENAI_API_KEY) {
+    return res.status(503).json({ error: "Falta configurar la clave API del servidor." });
   }
 
   try {
@@ -111,6 +151,50 @@ app.post("/api/realtime/client-secret", sessionLimiter, async (req, res) => {
     console.error("Realtime session error:", error?.message || "unknown");
     return res.status(500).json({ error: "No se pudo iniciar la sesión de voz." });
   }
+});
+
+
+const memoryLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false
+});
+
+app.get("/api/memory", memoryLimiter, requirePrivateAccess, (_req, res) => {
+  if (!db) return res.status(503).json({ error: "La memoria cifrada no está configurada." });
+  try {
+    const rows = db.prepare("SELECT id, ciphertext, iv, auth_tag, created_at, updated_at FROM memories ORDER BY updated_at DESC LIMIT 200").all();
+    const memories = rows.map(row => ({ id: row.id, text: decryptMemory(row), created_at: row.created_at, updated_at: row.updated_at }));
+    return res.json({ memories });
+  } catch (error) {
+    console.error("Memory read failed:", error?.message || "unknown");
+    return res.status(500).json({ error: "No se pudo leer la memoria cifrada." });
+  }
+});
+
+app.post("/api/memory", memoryLimiter, requirePrivateAccess, (req, res) => {
+  if (!db) return res.status(503).json({ error: "La memoria cifrada no está configurada." });
+  const value = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+  if (!value || value.length > 2000) return res.status(400).json({ error: "El recuerdo debe tener entre 1 y 2000 caracteres." });
+  try {
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const encrypted = encryptMemory(value);
+    db.prepare("INSERT INTO memories (id, ciphertext, iv, auth_tag, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, encrypted.ciphertext, encrypted.iv, encrypted.auth_tag, now, now);
+    return res.status(201).json({ memory: { id, text: value, created_at: now, updated_at: now } });
+  } catch (error) {
+    console.error("Memory write failed:", error?.message || "unknown");
+    return res.status(500).json({ error: "No se pudo guardar el recuerdo." });
+  }
+});
+
+app.delete("/api/memory/:id", memoryLimiter, requirePrivateAccess, (req, res) => {
+  if (!db) return res.status(503).json({ error: "La memoria cifrada no está configurada." });
+  const result = db.prepare("DELETE FROM memories WHERE id = ?").run(req.params.id);
+  if (!result.changes) return res.status(404).json({ error: "No se encontró ese recuerdo." });
+  return res.status(204).end();
 });
 
 app.listen(PORT, "0.0.0.0", () => {
