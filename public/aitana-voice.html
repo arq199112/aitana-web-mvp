@@ -4,178 +4,196 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#211633">
+  <meta name="description" content="AITANA, asistente personal con conversación de voz en tiempo real.">
   <title>AITANA · Voz IA</title>
   <style>
     :root{color-scheme:dark;--bg:#171020;--panel:#241a32;--purple:#a78bfa;--mint:#9ee6d2;--muted:#c3b8d2}
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;padding:24px 16px;display:grid;place-items:center;background:radial-gradient(ellipse at top,#44305d 0%,var(--bg) 58%);font-family:system-ui,-apple-system,sans-serif;color:#fff}
-    main{width:min(100%,520px);padding:26px;border:1px solid #ffffff20;border-radius:28px;background:#21192ddd;box-shadow:0 24px 80px #0008}
-    .orb{width:142px;height:142px;margin:4px auto 18px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#e6d8ff,#a78bfa 42%,#4f347a 78%);box-shadow:0 0 55px #a78bfa55;animation:float 4s ease-in-out infinite}
-    .orb span{font-size:62px;filter:drop-shadow(0 5px 12px #38245b)}
-    @keyframes float{50%{transform:translateY(-7px)}}
-    h1{text-align:center;margin:0;font-size:32px;letter-spacing:.04em}
-    .sub{text-align:center;color:var(--muted);line-height:1.5;margin:8px 0 22px}
+    body{margin:0;min-height:100vh;padding:22px 14px;display:grid;place-items:center;background:radial-gradient(ellipse at top,#44305d 0%,var(--bg) 58%);font-family:system-ui,-apple-system,sans-serif;color:#fff}
+    main{width:min(100%,520px);padding:24px;border:1px solid #ffffff20;border-radius:28px;background:#21192ddd;box-shadow:0 24px 80px #0008}
+    .avatar-stage{height:218px;display:grid;place-items:center;position:relative;margin:0 auto 10px;overflow:hidden}
+    .halo{position:absolute;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,#a78bfa45 0%,#a78bfa10 55%,transparent 72%);filter:blur(5px);animation:pulse 3.5s ease-in-out infinite}
+    .avatar{position:relative;width:142px;height:176px;animation:float 4s ease-in-out infinite;filter:drop-shadow(0 15px 22px #08040d88)}
+    .hair-back{position:absolute;inset:2px 5px 0;border-radius:48% 48% 42% 42%;background:linear-gradient(115deg,#24142f,#4a2859 48%,#1a1026);box-shadow:inset -9px 0 15px #120b1d}
+    .neck{position:absolute;z-index:1;width:42px;height:38px;left:50px;bottom:5px;border-radius:0 0 16px 16px;background:linear-gradient(90deg,#b97865,#f0b99c 48%,#a7655d)}
+    .face{position:absolute;z-index:2;left:17px;top:22px;width:108px;height:132px;border-radius:47% 47% 45% 45%;background:radial-gradient(ellipse at 35% 28%,#ffdfc9,#e9ae94 64%,#bd786c);box-shadow:inset -8px -5px 13px #a65d5d55,inset 5px 4px 10px #fff4}
+    .fringe{position:absolute;z-index:3;left:13px;top:8px;width:116px;height:61px;border-radius:58% 52% 35% 25%;background:linear-gradient(145deg,#211329,#563061 65%,#281630);clip-path:polygon(0 0,100% 0,94% 70%,76% 55%,65% 100%,52% 57%,38% 88%,27% 57%,8% 78%)}
+    .sidehair{position:absolute;z-index:3;top:43px;width:24px;height:111px;background:linear-gradient(90deg,#211329,#563061);border-radius:50% 35% 48% 45%}
+    .sidehair.left{left:8px;transform:rotate(5deg)}.sidehair.right{right:8px;transform:rotate(-5deg)}
+    .brow{position:absolute;top:49px;width:24px;height:7px;border-top:3px solid #70443f;border-radius:50%}
+    .brow.left{left:17px;transform:rotate(-7deg)}.brow.right{right:17px;transform:rotate(7deg)}
+    .eye{position:absolute;top:61px;width:23px;height:12px;border-radius:50%;background:#fff9ed;box-shadow:inset 0 -2px 2px #b97865;overflow:hidden}
+    .eye.left{left:17px}.eye.right{right:17px}
+    .eye:after{content:"";position:absolute;width:9px;height:10px;left:7px;top:1px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9d7ae2,#46305f 72%);box-shadow:0 0 0 2px #fff8}
+    .avatar.blink .eye{transform:scaleY(.12);transform-origin:center}
+    .nose{position:absolute;left:49px;top:69px;width:11px;height:23px;border-right:2px solid #c98578;border-bottom:2px solid #d18e80;border-radius:0 0 10px 0;opacity:.75}
+    .cheek{position:absolute;top:83px;width:22px;height:10px;border-radius:50%;background:#ed8d91;filter:blur(7px);opacity:.65}
+    .cheek.left{left:7px}.cheek.right{right:7px}
+    .mouth{position:absolute;left:42px;top:105px;width:25px;height:8px;border-radius:0 0 16px 16px;background:linear-gradient(#9d4c60,#6e3047);border-bottom:2px solid #f6c2b5;transform-origin:center;transition:height .08s ease}
+    .avatar.speaking .mouth{height:17px;animation:talk .18s ease-in-out infinite alternate}
+    .shoulders{position:absolute;z-index:0;bottom:-24px;left:16px;width:110px;height:58px;border-radius:55% 55% 10px 10px;background:linear-gradient(120deg,#594078,#a78bfa 55%,#493065);box-shadow:inset 0 8px 10px #d8c7ff35}
+    .orb-caption{position:absolute;bottom:0;color:#d8c9f6;font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+    @keyframes float{50%{transform:translateY(-6px)}}@keyframes pulse{50%{transform:scale(1.12);opacity:.7}}@keyframes talk{to{transform:scaleY(.65);width:19px;left:45px}}
+    h1{text-align:center;margin:0;font-size:32px;letter-spacing:.08em}
+    .sub{text-align:center;color:var(--muted);line-height:1.5;margin:7px 0 20px}
     label{display:block;font-size:13px;color:var(--muted);margin:14px 0 7px}
-    input{width:100%;padding:14px 15px;border-radius:13px;border:1px solid #ffffff2a;background:#130d1d;color:#fff;font:inherit}
+    input{width:100%;padding:14px 15px;border-radius:13px;border:1px solid #ffffff2a;background:#130d1d;color:#fff;font:inherit;min-width:0}
     .actions{display:flex;gap:10px;margin-top:16px}
     button{flex:1;padding:14px 12px;border:0;border-radius:14px;font:600 15px system-ui;cursor:pointer}
     button:disabled{opacity:.45;cursor:not-allowed}
-    #connect{background:var(--purple);color:#211633}
-    #disconnect{background:#ffffff18;color:#fff}
+    #connect{background:var(--purple);color:#211633}#disconnect{background:#ffffff18;color:#fff}
     #status{margin:17px 0;padding:12px;border-radius:12px;background:#ffffff0d;color:var(--mint);font-size:14px;text-align:center}
     #transcript{min-height:110px;max-height:260px;overflow:auto;padding:14px;border-radius:14px;background:#100b18;color:#eee;white-space:pre-wrap;line-height:1.5}
     .hint{font-size:12px;color:var(--muted);line-height:1.5;margin-top:14px}
-    .textrow{display:flex;gap:8px;margin-top:12px}
-    .textrow input{min-width:0}
-    #send{flex:0 0 auto;background:var(--mint);color:#17251f}
+    .textrow{display:flex;gap:8px;margin-top:12px}.textrow input{min-width:0}#send{flex:0 0 auto;background:var(--mint);color:#17251f}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
   </style>
 </head>
 <body>
 <main>
-  <div class="orb" aria-hidden="true"><span>✦</span></div>
+  <div class="avatar-stage" aria-label="Avatar ilustrado de AITANA">
+    <div class="halo"></div>
+    <div class="avatar" id="avatar" role="img" aria-label="AITANA, avatar animado">
+      <div class="hair-back"></div><div class="neck"></div><div class="shoulders"></div>
+      <div class="face">
+        <div class="brow left"></div><div class="brow right"></div>
+        <div class="eye left"></div><div class="eye right"></div>
+        <div class="nose"></div><div class="cheek left"></div><div class="cheek right"></div><div class="mouth"></div>
+      </div>
+      <div class="sidehair left"></div><div class="sidehair right"></div><div class="fringe"></div>
+    </div>
+    <div class="orb-caption">Tu asistente personal</div>
+  </div>
   <h1>AITANA</h1>
-  <p class="sub">Asistente de inteligencia artificial · Conversación por voz en tiempo real</p>
+  <p class="sub">Estoy aquí para ayudarte · Voz en tiempo real</p>
 
   <label for="access">Código privado de acceso</label>
-  <input id="access" type="password" autocomplete="off" placeholder="Introduce el código configurado en el servidor">
+  <input id="access" type="password" autocomplete="off" placeholder="Introduce tu código privado">
 
   <div class="actions">
     <button id="connect">🎙️ Conectar con AITANA</button>
     <button id="disconnect" disabled>Desconectar</button>
   </div>
-  <div id="status" role="status">Desconectada · Pulsa Conectar para comenzar</div>
+  <div id="status" role="status" aria-live="polite">Desconectada · Pulsa Conectar para comenzar</div>
   <div id="transcript" aria-live="polite">Aquí aparecerá la conversación.</div>
 
   <div class="textrow">
     <input id="message" type="text" placeholder="También puedes escribir..." disabled>
     <button id="send" disabled>Enviar</button>
   </div>
-  <p class="hint">La primera conexión solicita permiso para usar el micrófono. La conversación utiliza la API de voz de OpenAI y puede generar cargos de API. El código de acceso no se guarda en este dispositivo.</p>
+  <p class="hint">La conexión solicita permiso para usar el micrófono. La API de voz puede generar cargos. Tu código de acceso no se guarda en este dispositivo.</p>
 </main>
 <script type="module">
-  const $ = (id) => document.getElementById(id);
-  let pc = null;
-  let stream = null;
-  let channel = null;
+  const $ = id => document.getElementById(id);
+  let pc = null, stream = null, channel = null, speakingTimer = null, blinkTimer = null;
 
-  function status(text) { $("status").textContent = text; }
-  function append(text) {
-    const box = $("transcript");
-    if (box.textContent === "Aquí aparecerá la conversación.") box.textContent = "";
-    box.textContent += (box.textContent ? "\n" : "") + text;
-    box.scrollTop = box.scrollHeight;
+  function status(text){$("status").textContent=text;}
+  function setSpeaking(active){
+    $("avatar").classList.toggle("speaking",active);
+    if(speakingTimer) clearTimeout(speakingTimer);
+    if(active) speakingTimer=setTimeout(()=> $("avatar").classList.remove("speaking"),650);
   }
+  function scheduleBlink(){
+    clearTimeout(blinkTimer);
+    blinkTimer=setTimeout(()=>{
+      $("avatar").classList.add("blink");
+      setTimeout(()=> $("avatar").classList.remove("blink"),160);
+      scheduleBlink();
+    },2600+Math.random()*2600);
+  }
+  scheduleBlink();
 
-  async function waitForIceGathering(peer) {
-    if (peer.iceGatheringState === "complete") return;
-    await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("Tiempo agotado preparando la conexión.")), 12000);
-      peer.addEventListener("icegatheringstatechange", () => {
-        if (peer.iceGatheringState === "complete") {
-          clearTimeout(timeout);
-          resolve();
-        }
+  function append(text){
+    const box=$("transcript");
+    if(box.textContent==="Aquí aparecerá la conversación.") box.textContent="";
+    if(text) box.textContent+=(box.textContent?"\n":"")+text;
+    box.scrollTop=box.scrollHeight;
+  }
+  async function waitForIceGathering(peer){
+    if(peer.iceGatheringState==="complete") return;
+    await new Promise((resolve,reject)=>{
+      const timeout=setTimeout(()=>reject(new Error("Tiempo agotado preparando la conexión.")),12000);
+      peer.addEventListener("icegatheringstatechange",()=>{
+        if(peer.iceGatheringState==="complete"){clearTimeout(timeout);resolve();}
       });
     });
   }
-
-  function cleanup() {
-    if (channel) channel.close();
-    if (pc) pc.close();
-    if (stream) stream.getTracks().forEach(track => track.stop());
-    channel = null; pc = null; stream = null;
-    $("connect").disabled = false;
-    $("disconnect").disabled = true;
-    $("message").disabled = true;
-    $("send").disabled = true;
+  function cleanup(){
+    if(channel) channel.close();
+    if(pc) pc.close();
+    if(stream) stream.getTracks().forEach(track=>track.stop());
+    channel=null;pc=null;stream=null;
+    $("avatar").classList.remove("speaking");
+    $("connect").disabled=false;$("disconnect").disabled=true;
+    $("message").disabled=true;$("send").disabled=true;
     status("Desconectada");
   }
 
-  $("connect").addEventListener("click", async () => {
-    const access = $("access").value.trim();
-    if (!access) { status("Introduce tu código privado de acceso."); return; }
-    $("connect").disabled = true;
-    status("Solicitando sesión segura...");
-    try {
-      const tokenResponse = await fetch("/api/realtime/client-secret", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${access}` }
+  $("connect").addEventListener("click",async()=>{
+    const access=$("access").value.trim();
+    if(!access){status("Introduce tu código privado de acceso.");return;}
+    $("connect").disabled=true;status("Solicitando sesión segura...");
+    try{
+      const tokenResponse=await fetch("/api/realtime/client-secret",{
+        method:"POST",headers:{"Authorization":`Bearer ${access}`}
       });
-      const tokenData = await tokenResponse.json();
-      if (!tokenResponse.ok || !tokenData.value) throw new Error(tokenData.error || "No se pudo crear la sesión.");
+      const tokenData=await tokenResponse.json();
+      if(!tokenResponse.ok||!tokenData.value) throw new Error(tokenData.error||"No se pudo crear la sesión.");
 
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      pc = new RTCPeerConnection();
-      pc.ontrack = event => {
-        const audio = new Audio();
-        audio.autoplay = true;
-        audio.srcObject = event.streams[0];
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      pc=new RTCPeerConnection();
+      pc.ontrack=event=>{
+        const audio=new Audio();audio.autoplay=true;audio.srcObject=event.streams[0];
       };
-      stream.getTracks().forEach(track => pc.addTrack(track, stream));
-      channel = pc.createDataChannel("oai-events");
-      channel.addEventListener("open", () => {
+      pc.onconnectionstatechange=()=>{
+        if(pc && ["failed","disconnected"].includes(pc.connectionState)) status("La conexión se interrumpió. Intenta conectar de nuevo.");
+      };
+      stream.getTracks().forEach(track=>pc.addTrack(track,stream));
+      channel=pc.createDataChannel("oai-events");
+      channel.addEventListener("open",()=>{
         status("AITANA está conectada y escuchando. ¡Háblale!");
-        $("message").disabled = false;
-        $("send").disabled = false;
-        $("disconnect").disabled = false;
-        $("connect").disabled = true;
-        channel.send(JSON.stringify({type:"response.create"}));
+        $("message").disabled=false;$("send").disabled=false;
+        $("disconnect").disabled=false;$("connect").disabled=true;
       });
-      channel.addEventListener("message", event => {
-        try {
-          const data = JSON.parse(event.data);
-          if (data.type === "response.output_audio_transcript.delta" || data.type === "response.output_text.delta") {
-            const box = $("transcript");
-            if (box.textContent === "Aquí aparecerá la conversación.") box.textContent = "";
-            box.textContent += data.delta || "";
-            box.scrollTop = box.scrollHeight;
-          } else if (data.type === "response.output_audio_transcript.done") {
-            append("");
-          } else if (data.type === "error") {
-            status(data.error?.message || "Se produjo un error en la conversación.");
+      channel.addEventListener("message",event=>{
+        try{
+          const data=JSON.parse(event.data);
+          if(data.type==="response.output_audio_transcript.delta"||data.type==="response.output_text.delta"){
+            append(data.delta||"");setSpeaking(true);
+          }else if(data.type==="response.output_audio_transcript.done"){
+            setSpeaking(false);append("");
+          }else if(data.type==="input_audio_transcription.completed"){
+            append("Tú: "+(data.transcript||""));
+          }else if(data.type==="error"){
+            setSpeaking(false);status(data.error?.message||"Se produjo un error en la conversación.");
           }
-        } catch { /* Ignore non-JSON data channel messages. */ }
+        }catch{/* Ignore non-JSON data channel messages. */}
       });
 
-      const offer = await pc.createOffer();
+      const offer=await pc.createOffer();
       await pc.setLocalDescription(offer);
       await waitForIceGathering(pc);
-      const answer = await fetch("https://api.openai.com/v1/realtime/calls", {
-        method: "POST",
-        body: pc.localDescription.sdp,
-        headers: {
-          "Authorization": `Bearer ${tokenData.value}`,
-          "Content-Type": "application/sdp"
-        }
+      const answer=await fetch("https://api.openai.com/v1/realtime/calls",{
+        method:"POST",body:pc.localDescription.sdp,
+        headers:{"Authorization":`Bearer ${tokenData.value}`,"Content-Type":"application/sdp"}
       });
-      if (!answer.ok) throw new Error("OpenAI no pudo establecer la conexión de voz.");
-      await pc.setRemoteDescription({type:"answer", sdp:await answer.text()});
-      $("access").value = "";
-      $("disconnect").disabled = false;
-      status("Conectando audio...");
-    } catch (error) {
-      cleanup();
-      status(error.message || "No se pudo iniciar AITANA.");
-    }
+      if(!answer.ok) throw new Error("OpenAI no pudo establecer la conexión de voz.");
+      await pc.setRemoteDescription({type:"answer",sdp:await answer.text()});
+      $("access").value="";$("disconnect").disabled=false;status("Conectando audio...");
+    }catch(error){cleanup();status(error.message||"No se pudo iniciar AITANA.");}
   });
 
-  $("disconnect").addEventListener("click", cleanup);
-  $("send").addEventListener("click", sendText);
-  $("message").addEventListener("keydown", event => { if (event.key === "Enter") sendText(); });
-
-  function sendText() {
-    const value = $("message").value.trim();
-    if (!value || !channel || channel.readyState !== "open") return;
-    channel.send(JSON.stringify({
-      type:"conversation.item.create",
-      item:{type:"message",role:"user",content:[{type:"input_text",text:value}]}
-    }));
+  $("disconnect").addEventListener("click",cleanup);
+  $("send").addEventListener("click",sendText);
+  $("message").addEventListener("keydown",event=>{if(event.key==="Enter")sendText();});
+  function sendText(){
+    const value=$("message").value.trim();
+    if(!value||!channel||channel.readyState!=="open") return;
+    channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:value}]}}));
     channel.send(JSON.stringify({type:"response.create"}));
-    append("Tú: " + value);
-    $("message").value = "";
+    append("Tú: "+value);$("message").value="";
   }
-
-  window.addEventListener("pagehide", cleanup);
+  window.addEventListener("pagehide",cleanup);
 </script>
 </body>
 </html>
