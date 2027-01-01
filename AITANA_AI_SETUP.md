@@ -4,7 +4,7 @@ Esta rama agrega una primera prueba de conversación de voz real con OpenAI Real
 
 ## Archivos
 
-- `server.js`: backend Node.js que crea secretos efímeros de Realtime.
+- `server.js`: backend Node.js para Realtime y memoria privada cifrada en SQLite.
 - `public/aitana-voice.html`: página de prueba independiente.
 - `package.json`: dependencias y comando de inicio.
 - `.env.example`: nombres de variables necesarias.
@@ -24,6 +24,8 @@ Configura en el panel de tu hosting, no en GitHub ni en el navegador:
 - `OPENAI_API_KEY`: clave API estándar de OpenAI.
 - `AITANA_ACCESS_TOKEN`: código largo y aleatorio para proteger la creación de sesiones.
 - `APP_ORIGIN`: origen HTTPS exacto, por ejemplo `https://aitana.example.com`.
+- `AITANA_MEMORY_KEY`: clave hexadecimal de 64 caracteres para cifrar la memoria con AES-256-GCM. Genera una única clave con `openssl rand -hex 32` y guárdala como secreto del servidor.
+- `AITANA_DATA_DIR`: opcional; carpeta persistente para la base SQLite. En hosting, debe apuntar a un disco persistente.
 - `PORT`: normalmente lo define el hosting.
 
 No uses el valor de ejemplo de `.env.example`. Genera un token de acceso nuevo y aleatorio. Nunca subas un archivo `.env`.
@@ -43,7 +45,10 @@ Abre `/aitana-voice.html` en el dominio HTTPS. Introduce el mismo código config
 - El navegador recibe únicamente un secreto efímero de Realtime.
 - El endpoint exige origen exacto, código de acceso y límite de solicitudes.
 - El código de acceso de esta versión es una protección temporal compartida, no un sistema de cuentas multiusuario. Antes de abrir el servicio al público debe sustituirse por autenticación real, autorización por usuario y controles de consumo.
-- No se ha integrado memoria persistente, herramientas externas ni el avatar 3D en esta prueba.
+- La memoria se guarda en SQLite y cada recuerdo se cifra en el servidor con AES-256-GCM. La clave de cifrado no se guarda en la base ni en Git.
+- La base de datos está excluida de Git. Configura un disco persistente en el hosting; si el proveedor elimina el almacenamiento local al reiniciar o desplegar, los recuerdos se perderán.
+- Los recuerdos se guardan manualmente desde el panel de memoria; no se almacena automáticamente toda la conversación.
+- Aún no se ha integrado memoria contextual automática en el prompt de voz ni herramientas externas.
 - La página es independiente: no reemplaza ni altera el `index.html` existente.
 
 ## Referencias oficiales
