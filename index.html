@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+
+<html lang="es">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AITANA - Mi asistente personal</title>
+
+<style>
+
+* {
+
+  box-sizing: border-box;
+
+}
+
+body {
+
+  margin: 0;
+
+  min-height: 100vh;
+
+  display: flex;
+
+  justify-content: center;
+
+  align-items: center;
+
+  padding: 20px;
+
+  font-family: -apple-system, sans-serif;
+
+  background: linear-gradient(145deg, #eee5ff, #ffffff);
+
+  color: #302343;
+
+}
+
+main {
+
+  width: 100%;
+
+  max-width: 430px;
+
+  padding: 30px 22px;
+
+  text-align: center;
+
+  background: white;
+
+  border-radius: 28px;
+
+  box-shadow: 0 12px 40px #35205a20;
+
+}
+
+.avatar {
+
+  width: 190px;
+
+  height: 190px;
+
+  margin: auto;
+
+  display: grid;
+
+  place-items: center;
+
+  border-radius: 50%;
+
+  background: #dff5ef;
+
+  font-size: 85px;
+
+}
+
+h1 {
+
+  font-size: 32px;
+
+}
+
+p {
+
+  color: #6b6477;
+
+  line-height: 1.5;
+
+}
+
+button {
+
+  margin-top: 18px;
+
+  padding: 16px 35px;
+
+  border: none;
+
+  border-radius: 30px;
+
+  background: #7652b5;
+
+  color: white;
+
+  font-size: 18px;
+
+  font-weight: bold;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<main>
+
+  <div class="avatar">💜</div>
+
+  <h1>Hola, soy AITANA</h1>
+
+  <p>
+
+    Estoy aquí para ayudarte.
+
+    ¿Qué hacemos hoy?
+
+  </p>
+
+  <button id="hablar">🎤 Hablar con AITANA</button>
+
+</main>
+
+<script>
+
+document.getElementById("hablar").addEventListener("click", function() {
+
+  if (!("speechSynthesis" in window)) {
+
+    alert("La voz no está disponible en este navegador.");
+
+    return;
+
+  }
+
+  window.speechSynthesis.cancel();
+
+  const mensaje = new SpeechSynthesisUtterance(
+
+    "Hola, Pompoya. Soy AITANA. Estoy aquí contigo. ¿En qué te ayudo?"
+
+  );
+
+  mensaje.lang = "es-CO";
+
+  mensaje.rate = 0.95;
+
+  mensaje.pitch = 1.1;
+
+  window.speechSynthesis.speak(mensaje);
+
+});
+
+</script>
+
+</body>
+
+</html>
