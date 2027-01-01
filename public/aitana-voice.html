@@ -81,11 +81,20 @@
     <input id="message" type="text" placeholder="También puedes escribir..." disabled>
     <button id="send" disabled>Enviar</button>
   </div>
-  <p class="hint">La conexión solicita permiso para usar el micrófono. La API de voz puede generar cargos. Tu código de acceso no se guarda en este dispositivo.</p>
+  <section class="memory-panel" aria-labelledby="memory-title">
+    <h2 id="memory-title" style="font-size:18px;margin:22px 0 6px">Memoria privada</h2>
+    <p class="hint">Guarda manualmente datos que quieras que AITANA recuerde. Se cifran antes de almacenarse en el servidor.</p>
+    <label for="memoryText">Nuevo recuerdo</label>
+    <textarea id="memoryText" rows="3" maxlength="2000" placeholder="Ej.: Prefiero que me responda en español..."></textarea>
+    <div class="actions"><button id="saveMemory" disabled>Guardar recuerdo</button><button id="loadMemory" disabled>Ver recuerdos</button></div>
+    <div id="memoryList" aria-live="polite" class="hint">Conecta AITANA para acceder a tu memoria privada.</div>
+  </section>
+  <p class="hint">La conexión solicita permiso para usar el micrófono. La API de voz puede generar cargos. Tu código de acceso solo se mantiene en memoria mientras esta página está abierta.</p>
 </main>
 <script type="module">
   const $ = id => document.getElementById(id);
   let pc = null, stream = null, channel = null, speakingTimer = null, blinkTimer = null;
+  let accessToken = "";
   let remoteAudio = null, assistantDraft = "";
 
   function status(text){$("status").textContent=text;}
@@ -126,7 +135,9 @@
     if(remoteAudio){remoteAudio.pause();remoteAudio.srcObject=null;remoteAudio=null;}
     clearTimeout(speakingTimer);
     assistantDraft="";
-    channel=null;pc=null;stream=null;
+    channel=null;pc=null;stream=null;accessToken="";
+    $("saveMemory").disabled=true;$("loadMemory").disabled=true;
+    $("memoryList").textContent="Conecta AITANA para acceder a tu memoria privada.";
     $("avatar").classList.remove("speaking");
     $("connect").disabled=false;$("disconnect").disabled=true;
     $("message").disabled=true;$("send").disabled=true;
@@ -136,6 +147,7 @@
   $("connect").addEventListener("click",async()=>{
     const access=$("access").value.trim();
     if(!access){status("Introduce tu código privado de acceso.");return;}
+    accessToken=access;
     $("connect").disabled=true;status("Solicitando sesión segura...");
     try{
       const tokenResponse=await fetch("/api/realtime/client-secret",{
@@ -166,6 +178,8 @@
         status("AITANA está conectada y escuchando. ¡Háblale!");
         $("message").disabled=false;$("send").disabled=false;
         $("disconnect").disabled=false;$("connect").disabled=true;
+        $("saveMemory").disabled=false;$("loadMemory").disabled=false;
+        loadMemories();
       });
       channel.addEventListener("message",event=>{
         try{
@@ -206,6 +220,48 @@
 
   $("disconnect").addEventListener("click",cleanup);
   $("send").addEventListener("click",sendText);
+  $("saveMemory").addEventListener("click",saveMemory);
+  $("loadMemory").addEventListener("click",loadMemories);
+
+  async function memoryRequest(url, options={}) {
+    const response=await fetch(url,{...options,headers:{...(options.headers||{}),"Authorization":`Bearer ${accessToken}`,"Content-Type":"application/json"}});
+    if(response.status===204) return null;
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.error||"No se pudo acceder a la memoria.");
+    return data;
+  }
+  async function loadMemories(){
+    if(!accessToken) return;
+    $("memoryList").textContent="Cargando recuerdos...";
+    try{
+      const data=await memoryRequest("/api/memory");
+      const list=$("memoryList");
+      list.replaceChildren();
+      if(!data.memories.length){list.textContent="Todavía no hay recuerdos guardados.";return;}
+      data.memories.forEach(memory=>{
+        const item=document.createElement("div");
+        item.style.cssText="display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #ffffff18";
+        const content=document.createElement("span");content.textContent=memory.text;content.style.flex="1";
+        const remove=document.createElement("button");remove.type="button";remove.textContent="Eliminar";remove.style.cssText="flex:0 0 auto;padding:8px;background:#ffffff18;color:#fff;font-size:12px";
+        remove.addEventListener("click",async()=>{
+          if(!confirm("¿Eliminar este recuerdo de forma permanente?")) return;
+          try{await memoryRequest("/api/memory/"+encodeURIComponent(memory.id),{method:"DELETE"});loadMemories();}
+          catch(error){status(error.message);}
+        });
+        item.append(content,remove);list.append(item);
+      });
+    }catch(error){$("memoryList").textContent=error.message;}
+  }
+  async function saveMemory(){
+    const value=$("memoryText").value.trim();
+    if(!value) return;
+    $("saveMemory").disabled=true;
+    try{
+      await memoryRequest("/api/memory",{method:"POST",body:JSON.stringify({text:value})});
+      $("memoryText").value="";status("Recuerdo guardado de forma cifrada.");await loadMemories();
+    }catch(error){status(error.message);}
+    finally{$("saveMemory").disabled=!accessToken;}
+  }
   $("message").addEventListener("keydown",event=>{if(event.key==="Enter")sendText();});
   function sendText(){
     const value=$("message").value.trim();
