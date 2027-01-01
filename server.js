@@ -68,7 +68,10 @@ function requirePrivateAccess(req, res, next) {
   if (!AITANA_ACCESS_TOKEN || !APP_ORIGIN) {
     return res.status(503).json({ error: "El servidor aún no está configurado." });
   }
-  if (req.get("origin") !== APP_ORIGIN) {
+  const origin = req.get("origin") || (() => {
+    try { return new URL(req.get("referer")).origin; } catch { return ""; }
+  })();
+  if (origin !== APP_ORIGIN) {
     return res.status(403).json({ error: "Origen no autorizado." });
   }
   const authorization = req.get("authorization") || "";
@@ -130,7 +133,7 @@ app.post("/api/realtime/client-secret", sessionLimiter, requirePrivateAccess, as
           ].join(" "),
           audio: {
             input: {
-              transcription: { model: "gpt-realtime-whisper", delay: "minimal" },
+              transcription: { model: "gpt-transcribe", languages: ["es"] },
               turn_detection: { type: "server_vad" }
             },
             output: { voice: "marin" }
