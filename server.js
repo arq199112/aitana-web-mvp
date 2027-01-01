@@ -82,7 +82,7 @@ app.post("/api/realtime/client-secret", sessionLimiter, async (req, res) => {
           ].join(" "),
           audio: {
             input: {
-              transcription: { model: "gpt-4o-mini-transcribe" },
+              transcription: { model: "gpt-realtime-whisper", delay: "minimal" },
               turn_detection: { type: "server_vad" }
             },
             output: { voice: "marin" }
