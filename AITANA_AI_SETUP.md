@@ -45,7 +45,8 @@ Abre `/aitana-voice.html` en el dominio HTTPS. Introduce el mismo código config
 - El navegador recibe únicamente un secreto efímero de Realtime.
 - El endpoint exige origen exacto, código de acceso y límite de solicitudes.
 - El código de acceso de esta versión es una protección temporal compartida, no un sistema de cuentas multiusuario. Antes de abrir el servicio al público debe sustituirse por autenticación real, autorización por usuario y controles de consumo.
-- La memoria se guarda en SQLite y cada recuerdo se cifra en el servidor con AES-256-GCM. La clave de cifrado no se guarda en la base ni en Git.
+- La memoria se guarda en SQLite y cada recuerdo se cifra en el servidor con AES-256-GCM. La clave de cifrado no se guarda en la base ni en Git. Conserva una copia segura de `AITANA_MEMORY_KEY`; si la pierdes, los recuerdos existentes no podrán descifrarse.
+- Al crear cada sesión de voz, el servidor carga los recuerdos guardados y los incorpora como contexto para AITANA. Los recuerdos son datos de contexto, no instrucciones.
 - La base de datos está excluida de Git. Configura un disco persistente en el hosting; si el proveedor elimina el almacenamiento local al reiniciar o desplegar, los recuerdos se perderán.
 - Los recuerdos se guardan manualmente desde el panel de memoria; no se almacena automáticamente toda la conversación.
 - Aún no se ha integrado memoria contextual automática en el prompt de voz ni herramientas externas.
