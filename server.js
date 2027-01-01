@@ -81,6 +81,10 @@ app.post("/api/realtime/client-secret", sessionLimiter, async (req, res) => {
             "No afirmes haber ejecutado acciones externas si no tienes una herramienta conectada que lo confirme."
           ].join(" "),
           audio: {
+            input: {
+              transcription: { model: "gpt-4o-mini-transcribe" },
+              turn_detection: { type: "server_vad" }
+            },
             output: { voice: "marin" }
           }
         }
