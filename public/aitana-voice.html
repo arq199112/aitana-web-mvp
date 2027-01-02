@@ -212,7 +212,12 @@
         method:"POST",body:pc.localDescription.sdp,
         headers:{"Authorization":`Bearer ${tokenData.value}`,"Content-Type":"application/sdp"}
       });
-      if(!answer.ok) throw new Error("OpenAI no pudo establecer la conexión de voz.");
+      if(!answer.ok){
+        const errRaw=await answer.text();
+        let errCode="";try{errCode=JSON.parse(errRaw)?.error?.code||"";}catch{}
+        if(answer.status===429||errCode==="credit_balance_exhausted"||errCode==="insufficient_quota") throw new Error("Sin créditos en la cuenta de OpenAI API. Añade saldo en platform.openai.com/settings/organization/billing (ChatGPT Plus no incluye créditos de API).");
+        throw new Error("OpenAI no pudo establecer la conexión de voz (HTTP "+answer.status+").");
+      }
       await pc.setRemoteDescription({type:"answer",sdp:await answer.text()});
       $("access").value="";$("disconnect").disabled=false;status("Conectando audio...");
     }catch(error){cleanup();status(error.message||"No se pudo iniciar AITANA.");}
