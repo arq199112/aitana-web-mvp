@@ -8,9 +8,17 @@ import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+try { process.loadEnvFile?.(); } catch {}
+
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const APP_ORIGIN = process.env.APP_ORIGIN;
+const ALLOWED_ORIGINS = new Set(
+  [APP_ORIGIN, process.env.EXTRA_ALLOWED_ORIGINS, `http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]
+    .flatMap(value => (value ? value.split(",") : []))
+    .map(value => value.trim())
+    .filter(Boolean)
+);
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const AITANA_ACCESS_TOKEN = process.env.AITANA_ACCESS_TOKEN;
 const AITANA_MEMORY_KEY = process.env.AITANA_MEMORY_KEY;
@@ -71,7 +79,7 @@ function requirePrivateAccess(req, res, next) {
   const origin = req.get("origin") || (() => {
     try { return new URL(req.get("referer")).origin; } catch { return ""; }
   })();
-  if (origin !== APP_ORIGIN) {
+  if (!ALLOWED_ORIGINS.has(origin)) {
     return res.status(403).json({ error: "Origen no autorizado." });
   }
   const authorization = req.get("authorization") || "";
