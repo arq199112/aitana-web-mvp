@@ -94,6 +94,10 @@ app.use(express.static(path.join(__dirname, "public"), {
   maxAge: "5m"
 }));
 
+app.get("/", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "aitana-voice.html"));
+});
+
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "aitana-ai-realtime" });
 });
